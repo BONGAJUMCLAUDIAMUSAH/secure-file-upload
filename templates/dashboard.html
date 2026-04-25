@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2 class="mb-4">
+            <i class="bi bi-graph-up"></i> Dashboard Statistics
+        </h2>
+    </div>
+    
+    <!-- Stats Cards -->
+    <div class="col-lg-3 col-md-6 mb-4" id="totalCard">
+        <div class="card stat-card border-0 h-100 text-center">
+            <div class="card-body">
+                <i class="bi bi-file-earmark-text fs-1 text-info mb-2"></i>
+                <h3 class="card-title fs-1" data-total="{{ total_scans }}">0</h3>
+                <p class="card-text fs-6">Total Scans</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-3 col-md-6 mb-4">
+        <div class="card stat-card border-success h-100 text-center">
+            <div class="card-body">
+                <i class="bi bi-shield-check fs-1 text-success mb-2"></i>
+                <h3 class="card-title fs-1 text-success" data-safe="{{ safe_count }}">0</h3>
+                <p class="card-text fs-6">Safe Files</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-3 col-md-6 mb-4">
+        <div class="card stat-card border-warning h-100 text-center">
+            <div class="card-body">
+                <i class="bi bi-exclamation-triangle fs-1 text-warning mb-2"></i>
+                <h3 class="card-title fs-1 text-warning" data-warning="{{ warning_count }}">0</h3>
+                <p class="card-text fs-6">Warnings</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-3 col-md-6 mb-4">
+        <div class="card stat-card border-danger h-100 text-center">
+            <div class="card-body">
+                <i class="bi bi-x-circle fs-1 text-danger mb-2"></i>
+                <h3 class="card-title fs-1 text-danger" data-blocked="{{ blocked_count }}">0</h3>
+                <p class="card-text fs-6">Blocked</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Chart -->
+    <div class="col-12">
+        <div class="card shadow">
+            <div class="card-body">
+                <h5 class="card-title">Status Distribution</h5>
+                <canvas id="statusChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Animate counters
+    function animateCounters() {
+        document.querySelectorAll('[data-total]').forEach(el => {
+            const target = parseInt(el.dataset.total);
+            let current = 0;
+            const increment = target / 50;
+            const timer = setInterval(() => {
+                current += increment;
+                if (current >= target) {
+                    current = target;
+                    clearInterval(timer);
+                }
+                el.textContent = Math.floor(current);
+            }, 30);
+        });
+    }
+    
+// Dummy stats - replace with real data
+const statsData = {
+    safe: {{ safe_count|default(5) }},
+    warning: {{ warning_count|default(2) }},
+    blocked: {{ blocked_count|default(1) }}
+};
+initDashboardCharts(statsData);
+animateCounters();
+</script>
+{% endblock %}

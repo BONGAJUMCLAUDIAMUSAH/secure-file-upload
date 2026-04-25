@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="card shadow fade-in">
+            <div class="card-header bg-transparent">
+                <h3 class="mb-0 text-center">
+                    <i class="bi bi-clipboard-data"></i> Scan Result
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <h5><strong>Original Filename:</strong></h5>
+                        <p class="status-{{ scan.status.lower() }} fs-5">{{ scan.original_filename }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h5><strong>Saved Filename:</strong></h5>
+                        <p>{{ scan.saved_filename }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h5><strong>Extension:</strong></h5>
+                        <p class="badge bg-info fs-6">{{ scan.extension }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h5><strong>File Size:</strong></h5>
+                        <p id="fileSize">{{ scan.file_size | int }} bytes</p>
+                        <script>
+                            document.getElementById('fileSize').textContent = formatFileSize({{ scan.file_size | int }});
+                        </script>
+                    </div>
+                    <div class="col-md-12">
+                        <h5><strong>SHA-256 Hash:</strong></h5>
+                        <code class="small d-block text-muted p-2 bg-light rounded" style="font-family: monospace; word-break: break-all;">{{ scan.file_hash }}</code>
+                    </div>
+                    <div class="col-md-6">
+                        <h5><strong>Status:</strong></h5>
+                        <span class="badge bg-{{ 'success' if scan.status == 'SAFE' else 'warning' if scan.status == 'WARNING' else 'danger' }} fs-4 px-3 py-2">
+                            {{ scan.status }}
+                        </span>
+                    </div>
+                    <div class="col-md-6">
+                        <h5><strong>Scanned:</strong></h5>
+                        <p>{{ scan.scan_date.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+                    </div>
+                    <div class="col-12">
+                        <h5><strong>Reason:</strong></h5>
+                        <div class="alert alert-{{ 'success' if scan.status == 'SAFE' else 'warning' if scan.status == 'WARNING' else 'danger' }}">
+                            {{ scan.reason }}
+                        </div>
+                    </div>
+                </div>
+                <div class="text-center mt-4">
+                    <a href="{{ url_for('upload') }}" class="btn btn-primary me-2">
+                        <i class="bi bi-cloud-upload"></i> Scan Another
+                    </a>
+                    <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">← Home</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
