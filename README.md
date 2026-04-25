@@ -8,13 +8,13 @@ Cyber Security Software Engineering Internship Project using Python Flask.
 - SQLite database for scan history
 - Admin dashboard with stats, CSV export, delete
 - Dark mode UI with Bootstrap 5
-- Deployed on Render
+- Ready for Render deployment
 
 ## Local Setup
 1. Create virtual environment:
    ```
    python -m venv venv
-   venv\\Scripts\\activate  # Windows
+   venv\Scripts\activate  # Windows
    ```
 2. Install dependencies:
    ```
@@ -34,14 +34,36 @@ Admin login: username `admin`, password `password`
 - Blocked: .exe .bat etc.
 - Detects double extensions & suspicious names
 
-## Render Deployment
-1. Push to GitHub
-2. New Web Service on render.com
-3. Connect repo
-4. Build: `pip install -r requirements.txt`
-5. Start: `gunicorn app:app`
+## Deploy to GitHub
+Run the helper script:
+```bash
+python deploy.py
+```
+It will prompt for your GitHub username and Personal Access Token (classic with `repo` scope), create the repository, and push the code.
+
+Or manually:
+1. Create a new public repo on GitHub named `secure-file-upload-scanner`
+2. `git remote add origin https://github.com/YOUR_USERNAME/secure-file-upload-scanner.git`
+3. `git branch -M main`
+4. `git push -u origin main`
+
+## Deploy to Render
+### Option A: Blueprint (One-Click)
+The `render.yaml` file is included. On Render, choose "Blueprint" and connect your GitHub repo.
+
+### Option B: Manual Web Service
+1. Go to [render.com](https://render.com) and create a New Web Service
+2. Connect your GitHub repo `secure-file-upload-scanner`
+3. Settings:
+   - **Runtime**: Python 3
+   - **Build Command**: `pip install -r requirements.txt`
+   - **Start Command**: `gunicorn app:app`
+4. Click Create Web Service
+
+Your app will be live at `https://secure-file-upload-scanner.onrender.com` (or similar).
 
 ## Git Workflow
 Regular commits with descriptive messages as per spec.
 
 © 2024 Project
+
