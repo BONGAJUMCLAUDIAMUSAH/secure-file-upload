@@ -2,9 +2,13 @@ services:
   - type: web
     name: secure-file-upload-scanner
     runtime: python
-    plan: free
+    plan: starter
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app
+    disk:
+      name: scannervolume
+      mountPath: /app/instance
+      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.7
