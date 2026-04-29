@@ -1,19 +1,27 @@
-# Secure File Upload Scanner - Deployment TODO
+# GitHub + Render Deployment TODO
 
-## Phase 1: Code Fixes
-- [x] Fix app.py (entry point for gunicorn)
-- [x] Fix config.py consistency
-- [x] Verify local run
+## Plan Approved & Setup ✅
+- [x] Plan reviewed and approved by user
+- [x] Created TODO.md
+- [x] Verified Git installed (2.53.0)
 
-## Phase 2: Git & GitHub
-- [ ] git init
-- [ ] Stage and commit
-- [ ] Install GitHub CLI
-- [ ] Create GitHub repo
-- [ ] Push code
+## Manual Steps (User) ✅ In Progress
+- [x] Git config set: name="BONGAJUM CLAUDIA MUSAH", email="bongajumclaudia32@gmail.com"
+- [x] Started `python deploy.py` – **Enter PAT now in terminal**
+- [ ] Create GitHub account/repo if needed (script handles)
+- [ ] After push: Render.com Blueprint deploy
 
-## Phase 3: Render Deploy
-- [ ] Create render.yaml
-- [ ] Deploy on Render
-- [ ] Send GitHub + Render links
+## Automated Steps ⏳
+- [ ] Run `python deploy.py` (prompts for username/PAT if not set)
+- [ ] Deploy to Render.com: New > Blueprint > Connect repo > Deploy
+
+## Post-Deploy
+- [ ] Test live URL
+
+
+## Post-Deploy
+- [ ] Test live app: upload files, admin login (admin/password), dashboard
+- [ ] Update README.md with live URL (optional)
+
+Progress: Run `python deploy.py` next (have GitHub username/PAT ready).
 
