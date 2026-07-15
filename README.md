@@ -20,13 +20,17 @@ Cyber Security Software Engineering Internship Project using Python Flask.
    ```
    pip install -r requirements.txt
    ```
-3. Run app:
+3. Create a `.env` file with strong, unique values:
+   ```
+   SECRET_KEY=replace-with-a-long-random-value
+   ADMIN_USERNAME=admin
+   ADMIN_PASSWORD=replace-with-a-strong-password
+   ```
+4. Run app:
    ```
    python app.py
    ```
-4. Open http://127.0.0.1:5000
-
-Admin login: username `admin`, password `password`
+5. Open http://127.0.0.1:5000
 
 ## Security Rules
 - Max 10MB
@@ -35,7 +39,7 @@ Admin login: username `admin`, password `password`
 - Detects double extensions & suspicious names
 
 ## Deploy to GitHub
-Run the helper script:
+Run the helper script. It reads the token without displaying it and does not store the token in the Git remote URL:
 ```bash
 python deploy.py
 ```
@@ -49,7 +53,7 @@ Or manually:
 
 ## Deploy to Render
 ### Option A: Blueprint (One-Click)
-The `render.yaml` file is included. On Render, choose "Blueprint" and connect your GitHub repo.
+The `render.yaml` file is included. On Render, choose "Blueprint", connect your GitHub repo, and provide a strong `ADMIN_PASSWORD` when prompted.
 
 ### Option B: Manual Web Service
 1. Go to [render.com](https://render.com) and create a New Web Service
@@ -58,6 +62,7 @@ The `render.yaml` file is included. On Render, choose "Blueprint" and connect yo
    - **Runtime**: Python 3
    - **Build Command**: `pip install -r requirements.txt`
    - **Start Command**: `gunicorn app:app`
+   - **Environment**: set strong `SECRET_KEY` and `ADMIN_PASSWORD` values
 4. Click Create Web Service
 
 Your app will be live at `https://secure-file-upload-scanner.onrender.com` (or similar).
@@ -66,4 +71,3 @@ Your app will be live at `https://secure-file-upload-scanner.onrender.com` (or s
 Regular commits with descriptive messages as per spec.
 
 © 2024 Project
-

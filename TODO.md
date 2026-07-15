@@ -20,8 +20,7 @@
 
 
 ## Post-Deploy
-- [ ] Test live app: upload files, admin login (admin/password), dashboard
+- [ ] Test live app: upload files, admin login with configured credentials, dashboard
 - [ ] Update README.md with live URL (optional)
 
 Progress: Run `python deploy.py` next (have GitHub username/PAT ready).
-

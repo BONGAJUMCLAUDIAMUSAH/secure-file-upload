@@ -48,7 +48,7 @@ function confirmExport() {
 }
 
 // Delete confirmation
-function confirmDelete(id, filename) {
+function confirmDelete(filename) {
   return confirm(`Delete scan record for "${filename}"?`);
 }
 

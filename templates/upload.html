@@ -9,9 +9,10 @@
                     <i class="bi bi-cloud-upload"></i> Upload File for Scanning
                 </h2>
                 <form method="POST" enctype="multipart/form-data">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-4">
                         <label for="file" class="form-label fw-bold">Select File</label>
-                        <input class="form-control form-control-lg" id="file" name="file" type="file" required>
+                        <input class="form-control form-control-lg" id="file" name="file" type="file" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png" required>
                         <div class="form-text">
                             Max size: 10MB | Allowed: PDF, DOCX, TXT, JPG, PNG
                         </div>
