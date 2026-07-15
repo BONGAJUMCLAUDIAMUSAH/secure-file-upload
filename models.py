@@ -1,6 +1,6 @@
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 from config import ADMIN_USERNAME, ADMIN_PASSWORD
 
 db = SQLAlchemy()
@@ -8,13 +8,23 @@ db = SQLAlchemy()
 class Admin(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
-    password_hash = db.Column(db.String(120), nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
 
     @classmethod
-    def create_default(cls):
-        if not cls.query.filter_by(username=ADMIN_USERNAME).first():
-            admin = cls(username=ADMIN_USERNAME, password_hash=generate_password_hash(ADMIN_PASSWORD))
+    def ensure_admin(cls):
+        if not ADMIN_PASSWORD:
+            raise RuntimeError('ADMIN_PASSWORD must be set')
+
+        admin = cls.query.filter_by(username=ADMIN_USERNAME).first()
+        if not admin:
+            admin = cls(
+                username=ADMIN_USERNAME,
+                password_hash=generate_password_hash(ADMIN_PASSWORD),
+            )
             db.session.add(admin)
+            db.session.commit()
+        elif not check_password_hash(admin.password_hash, ADMIN_PASSWORD):
+            admin.password_hash = generate_password_hash(ADMIN_PASSWORD)
             db.session.commit()
 
 class ScanHistory(db.Model):

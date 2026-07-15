@@ -1,13 +1,19 @@
-from flask import Flask, render_template, request, redirect, url_for, flash, make_response, session
-from werkzeug.security import generate_password_hash, check_password_hash
-import os
-import uuid
-import hashlib
 import csv
-from datetime import datetime
-from io import StringIO
+import hashlib
+import hmac
+import os
+import secrets
+import uuid
+import zipfile
+from functools import wraps
+from io import BytesIO, StringIO
+
+from flask import Flask, abort, flash, make_response, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash
+
 from config import Config
 from models import db, Admin, ScanHistory
+
 
 def create_app():
     app = Flask(__name__)
@@ -20,11 +26,7 @@ def create_app():
     
     with app.app_context():
         db.create_all()
-        Admin.create_default()
-        
-        @app.errorhandler(404)
-        def not_found(error):
-            return render_template('404.html'), 404
+        Admin.ensure_admin()
     
     ALLOWED_EXTENSIONS = Config.ALLOWED_EXTENSIONS
     BLOCKED_EXTENSIONS = Config.BLOCKED_EXTENSIONS
@@ -32,19 +34,48 @@ def create_app():
     SUSPICIOUS_PATTERNS = Config.SUSPICIOUS_PATTERNS
     UPLOAD_FOLDER = app.config['UPLOAD_FOLDER']
     
-    def allowed_file(filename):
-        return '.' in filename and \
-               os.path.splitext(filename)[1].lower() in ALLOWED_EXTENSIONS
-    
     def compute_hash(file_content):
         sha256_hash = hashlib.sha256()
         sha256_hash.update(file_content)
         return sha256_hash.hexdigest()
-    
+
+    def csv_cell(value):
+        cell = str(value)
+        if cell.startswith(('=', '+', '-', '@', '\t', '\r')):
+            return f"'{cell}"
+        return cell
+
+    def content_matches_extension(extension, file_content):
+        if extension == '.pdf':
+            return file_content.startswith(b'%PDF-')
+        if extension == '.png':
+            return file_content.startswith(b'\x89PNG\r\n\x1a\n')
+        if extension in {'.jpg', '.jpeg'}:
+            return file_content.startswith(b'\xff\xd8\xff')
+        if extension == '.txt':
+            if b'\x00' in file_content:
+                return False
+            try:
+                file_content.decode('utf-8')
+                return True
+            except UnicodeDecodeError:
+                return False
+        if extension == '.docx':
+            try:
+                with zipfile.ZipFile(BytesIO(file_content)) as archive:
+                    names = set(archive.namelist())
+                return {'[Content_Types].xml', 'word/document.xml'} <= names
+            except (OSError, zipfile.BadZipFile):
+                return False
+        return False
+
     def scan_file(file):
-        filename = file.filename
-        
-        # Get size first
+        filename = file.filename.strip()
+        if not filename or len(filename) > 255:
+            return 'BLOCKED', 'Invalid filename', None, 0
+        if any(ord(character) < 32 for character in filename):
+            return 'BLOCKED', 'Invalid filename', None, 0
+
         file.seek(0, os.SEEK_END)
         file_size = file.tell()
         file.seek(0)
@@ -55,30 +86,64 @@ def create_app():
         file_content = file.read()
         file_hash = compute_hash(file_content)
         file.seek(0)
-        
+
         ext = os.path.splitext(filename)[1].lower()
         if ext in BLOCKED_EXTENSIONS:
             return 'BLOCKED', f'Blocked extension: {ext}', file_hash, file_size
-        if not allowed_file(filename):
-            return 'WARNING', f'Unrecognized extension: {ext}', file_hash, file_size
-        
-        # Double extension check
+        if ext not in ALLOWED_EXTENSIONS:
+            return 'BLOCKED', f'Unrecognized extension: {ext or "none"}', file_hash, file_size
+        if not content_matches_extension(ext, file_content):
+            return 'BLOCKED', 'File content does not match its extension', file_hash, file_size
+
         if filename.lower().count('.') > 1:
             return 'WARNING', 'Potential double extension detected', file_hash, file_size
-        
-        # Suspicious filename
         if any(pattern in filename.lower() for pattern in SUSPICIOUS_PATTERNS):
             return 'WARNING', 'Suspicious filename pattern', file_hash, file_size
-        
+
         return 'SAFE', 'File passed all security checks', file_hash, file_size
-    
+
+    def csrf_token():
+        token = session.get('_csrf_token')
+        if not token:
+            token = secrets.token_urlsafe(32)
+            session['_csrf_token'] = token
+        return token
+
+    @app.context_processor
+    def inject_csrf_token():
+        return {'csrf_token': csrf_token}
+
+    @app.before_request
+    def protect_from_csrf():
+        if request.method in {'GET', 'HEAD', 'OPTIONS'}:
+            return None
+        expected_token = session.get('_csrf_token')
+        supplied_token = request.form.get('_csrf_token') or request.headers.get('X-CSRF-Token')
+        if (
+            not expected_token
+            or not supplied_token
+            or not hmac.compare_digest(expected_token, supplied_token)
+        ):
+            abort(400)
+        return None
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['X-Frame-Options'] = 'DENY'
+        response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+        response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
+        if request.endpoint in {'dashboard', 'history', 'export_csv', 'result'}:
+            response.headers['Cache-Control'] = 'no-store'
+        return response
+
     def admin_required(f):
+        @wraps(f)
         def wrap(*args, **kwargs):
             if not session.get('admin'):
                 flash('Admin login required!')
                 return redirect(url_for('login'))
             return f(*args, **kwargs)
-        wrap.__name__ = f.__name__
         return wrap
     
     @app.route('/')
@@ -100,20 +165,20 @@ def create_app():
             if file.filename == '':
                 flash('No file selected')
                 return redirect(request.url)
-            
+
             status, reason, file_hash, file_size = scan_file(file)
-            
+
             saved_filename = None
-            if status != 'BLOCKED':
-                ext = os.path.splitext(file.filename)[1]
+            if status == 'SAFE':
+                ext = os.path.splitext(file.filename)[1].lower()
                 saved_filename = f"{uuid.uuid4().hex}{ext}"
                 filepath = os.path.join(UPLOAD_FOLDER, saved_filename)
                 file.save(filepath)
-            
+
             scan = ScanHistory(
-                original_filename=file.filename,
+                original_filename=file.filename.strip()[:255],
                 saved_filename=saved_filename or 'N/A',
-                extension=os.path.splitext(file.filename)[1],
+                extension=os.path.splitext(file.filename)[1].lower()[:10],
                 file_size=file_size,
                 file_hash=file_hash or 'N/A',
                 status=status,
@@ -121,36 +186,44 @@ def create_app():
             )
             db.session.add(scan)
             db.session.commit()
-            
+
+            scan_ids = session.get('scan_ids', [])
+            session['scan_ids'] = (scan_ids + [scan.id])[-20:]
             flash(f'Scan result: {status} - {reason}')
             return redirect(url_for('result', scan_id=scan.id))
-        
+
         return render_template('upload.html')
-    
+
     @app.route('/result/<int:scan_id>')
     def result(scan_id):
+        if not session.get('admin') and scan_id not in session.get('scan_ids', []):
+            abort(404)
         scan = ScanHistory.query.get_or_404(scan_id)
         return render_template('result.html', scan=scan)
-    
+
     @app.route('/login', methods=['GET', 'POST'])
     def login():
         if request.method == 'POST':
-            username = request.form['username']
-            password = request.form['password']
+            username = request.form.get('username', '').strip()
+            password = request.form.get('password', '')
+            if not username or len(username) > 80 or not password or len(password) > 256:
+                flash('Invalid credentials!')
+                return render_template('login.html'), 401
             admin = Admin.query.filter_by(username=username).first()
             if admin and check_password_hash(admin.password_hash, password):
+                session.clear()
                 session['admin'] = True
                 flash('Login successful!')
                 return redirect(url_for('dashboard'))
-            flash('Invalid credentials! Demo: admin/password')
+            flash('Invalid credentials!')
         return render_template('login.html')
-    
-    @app.route('/logout')
+
+    @app.route('/logout', methods=['POST'])
     def logout():
-        session.pop('admin', None)
+        session.clear()
         flash('Logged out successfully')
         return redirect(url_for('index'))
-    
+
     @app.route('/dashboard')
     @admin_required
     def dashboard():
@@ -179,13 +252,23 @@ def create_app():
         cw = csv.writer(si)
         cw.writerow(['ID', 'Original Filename', 'Saved Filename', 'Extension', 'Size (bytes)', 'SHA256 Hash', 'Status', 'Reason', 'Scan Date'])
         for scan in scans:
-            cw.writerow([scan.id, scan.original_filename, scan.saved_filename, scan.extension, scan.file_size, scan.file_hash, scan.status, scan.reason, scan.scan_date])
+            cw.writerow([
+                csv_cell(scan.id),
+                csv_cell(scan.original_filename),
+                csv_cell(scan.saved_filename),
+                csv_cell(scan.extension),
+                csv_cell(scan.file_size),
+                csv_cell(scan.file_hash),
+                csv_cell(scan.status),
+                csv_cell(scan.reason),
+                csv_cell(scan.scan_date),
+            ])
         
         output = make_response(si.getvalue())
         output.headers["Content-Disposition"] = "attachment; filename=scan_history.csv"
-        output.headers["Content-type"] = "text/csv"
+        output.headers["Content-Type"] = "text/csv; charset=utf-8"
         return output
-    
+
     @app.route('/delete/<int:scan_id>', methods=['POST'])
     @admin_required
     def delete_scan(scan_id):
@@ -215,8 +298,8 @@ def create_app():
     
     return app
 
+
 app = create_app()
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0')
-
+    app.run()
