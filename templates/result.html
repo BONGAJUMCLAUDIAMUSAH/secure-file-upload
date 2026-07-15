@@ -36,7 +36,7 @@
                     </div>
                     <div class="col-md-6">
                         <h5><strong>Status:</strong></h5>
-                        <span class="badge bg-{{ 'success' if scan.status == 'SAFE' else 'warning' if scan.status == 'WARNING' else 'danger' }} fs-4 px-3 py-2">
+                        <span class="badge bg-{{ scan.status|status_variant }} fs-4 px-3 py-2">
                             {{ scan.status }}
                         </span>
                     </div>
@@ -46,7 +46,7 @@
                     </div>
                     <div class="col-12">
                         <h5><strong>Reason:</strong></h5>
-                        <div class="alert alert-{{ 'success' if scan.status == 'SAFE' else 'warning' if scan.status == 'WARNING' else 'danger' }}">
+                        <div class="alert alert-{{ scan.status|status_variant }}">
                             {{ scan.reason }}
                         </div>
                     </div>

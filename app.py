@@ -1,13 +1,13 @@
 from flask import Flask, render_template, request, redirect, url_for, flash, make_response, session
-from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.security import check_password_hash
 import os
 import uuid
 import hashlib
 import csv
-from datetime import datetime
 from io import StringIO
 from config import Config
 from models import db, Admin, ScanHistory
+from utils import get_file_extension, remove_uploaded_file, status_variant
 
 def create_app():
     app = Flask(__name__)
@@ -17,6 +17,7 @@ def create_app():
     os.makedirs(app.instance_path, exist_ok=True)
     
     db.init_app(app)
+    app.jinja_env.filters['status_variant'] = status_variant
     
     with app.app_context():
         db.create_all()
@@ -34,7 +35,7 @@ def create_app():
     
     def allowed_file(filename):
         return '.' in filename and \
-               os.path.splitext(filename)[1].lower() in ALLOWED_EXTENSIONS
+               get_file_extension(filename).lower() in ALLOWED_EXTENSIONS
     
     def compute_hash(file_content):
         sha256_hash = hashlib.sha256()
@@ -56,7 +57,7 @@ def create_app():
         file_hash = compute_hash(file_content)
         file.seek(0)
         
-        ext = os.path.splitext(filename)[1].lower()
+        ext = get_file_extension(filename).lower()
         if ext in BLOCKED_EXTENSIONS:
             return 'BLOCKED', f'Blocked extension: {ext}', file_hash, file_size
         if not allowed_file(filename):
@@ -105,7 +106,7 @@ def create_app():
             
             saved_filename = None
             if status != 'BLOCKED':
-                ext = os.path.splitext(file.filename)[1]
+                ext = get_file_extension(file.filename)
                 saved_filename = f"{uuid.uuid4().hex}{ext}"
                 filepath = os.path.join(UPLOAD_FOLDER, saved_filename)
                 file.save(filepath)
@@ -113,7 +114,7 @@ def create_app():
             scan = ScanHistory(
                 original_filename=file.filename,
                 saved_filename=saved_filename or 'N/A',
-                extension=os.path.splitext(file.filename)[1],
+                extension=get_file_extension(file.filename),
                 file_size=file_size,
                 file_hash=file_hash or 'N/A',
                 status=status,
@@ -168,13 +169,13 @@ def create_app():
     @app.route('/history')
     @admin_required
     def history():
-        scans = ScanHistory.query.order_by(ScanHistory.scan_date.desc()).all()
+        scans = ScanHistory.newest_first()
         return render_template('history.html', scans=scans)
     
     @app.route('/export_csv')
     @admin_required
     def export_csv():
-        scans = ScanHistory.query.order_by(ScanHistory.scan_date.desc()).all()
+        scans = ScanHistory.newest_first()
         si = StringIO()
         cw = csv.writer(si)
         cw.writerow(['ID', 'Original Filename', 'Saved Filename', 'Extension', 'Size (bytes)', 'SHA256 Hash', 'Status', 'Reason', 'Scan Date'])
@@ -190,10 +191,7 @@ def create_app():
     @admin_required
     def delete_scan(scan_id):
         scan = ScanHistory.query.get_or_404(scan_id)
-        if scan.saved_filename != 'N/A':
-            file_path = os.path.join(UPLOAD_FOLDER, scan.saved_filename)
-            if os.path.exists(file_path):
-                os.remove(file_path)
+        remove_uploaded_file(UPLOAD_FOLDER, scan.saved_filename)
         db.session.delete(scan)
         db.session.commit()
         flash('Record deleted successfully!')
@@ -204,10 +202,7 @@ def create_app():
     def clear_history():
         scans = ScanHistory.query.all()
         for scan in scans:
-            if scan.saved_filename != 'N/A':
-                file_path = os.path.join(UPLOAD_FOLDER, scan.saved_filename)
-                if os.path.exists(file_path):
-                    os.remove(file_path)
+            remove_uploaded_file(UPLOAD_FOLDER, scan.saved_filename)
         ScanHistory.query.delete()
         db.session.commit()
         flash('All records cleared!')
@@ -219,4 +214,3 @@ app = create_app()
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0')
-

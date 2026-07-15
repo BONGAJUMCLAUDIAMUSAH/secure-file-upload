@@ -28,5 +28,9 @@ class ScanHistory(db.Model):
     reason = db.Column(db.String(255))
     scan_date = db.Column(db.DateTime, default=datetime.utcnow)
 
+    @classmethod
+    def newest_first(cls):
+        return cls.query.order_by(cls.scan_date.desc()).all()
+
     def __repr__(self):
         return f'<Scan {self.id}: {self.original_filename} - {self.status}>'
