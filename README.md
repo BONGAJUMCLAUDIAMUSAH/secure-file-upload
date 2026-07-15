@@ -53,7 +53,7 @@ Or manually:
 
 ## Deploy to Render
 ### Option A: Blueprint (One-Click)
-The `render.yaml` file is included. On Render, choose "Blueprint" and connect your GitHub repo.
+The `render.yaml` file is included. On Render, choose "Blueprint", connect your GitHub repo, and provide a strong `ADMIN_PASSWORD` when prompted.
 
 ### Option B: Manual Web Service
 1. Go to [render.com](https://render.com) and create a New Web Service
@@ -62,6 +62,7 @@ The `render.yaml` file is included. On Render, choose "Blueprint" and connect yo
    - **Runtime**: Python 3
    - **Build Command**: `pip install -r requirements.txt`
    - **Start Command**: `gunicorn app:app`
+   - **Environment**: set strong `SECRET_KEY` and `ADMIN_PASSWORD` values
 4. Click Create Web Service
 
 Your app will be live at `https://secure-file-upload-scanner.onrender.com` (or similar).

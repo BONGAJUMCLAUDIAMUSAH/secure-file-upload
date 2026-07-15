@@ -15,6 +15,6 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: ADMIN_PASSWORD
-        generateValue: true
+        sync: false
       - key: FLASK_ENV
         value: production
