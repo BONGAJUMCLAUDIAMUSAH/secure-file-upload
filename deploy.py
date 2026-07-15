@@ -10,8 +10,9 @@ import json
 try:
     import urllib.request as request
     from urllib.error import HTTPError
-except ImportError:
-    print("Python standard library available.")
+except ImportError as e:
+    print(f"Error: required standard library module unavailable: {e}")
+    sys.exit(1)
 
 def run(cmd):
     result = subprocess.run(cmd, shell=True, capture_output=True, text=True)

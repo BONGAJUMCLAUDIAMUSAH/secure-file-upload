@@ -6,6 +6,7 @@ import hashlib
 import csv
 from datetime import datetime
 from io import StringIO
+from sqlalchemy.exc import SQLAlchemyError
 from config import Config
 from models import db, Admin, ScanHistory
 
@@ -25,12 +26,28 @@ def create_app():
         @app.errorhandler(404)
         def not_found(error):
             return render_template('404.html'), 404
+
+        @app.errorhandler(500)
+        def internal_error(error):
+            db.session.rollback()
+            app.logger.exception('Unhandled application error')
+            flash('An unexpected error occurred. Please try again.')
+            return render_template('500.html'), 500
     
     ALLOWED_EXTENSIONS = Config.ALLOWED_EXTENSIONS
     BLOCKED_EXTENSIONS = Config.BLOCKED_EXTENSIONS
     MAX_FILE_SIZE = Config.MAX_FILE_SIZE
     SUSPICIOUS_PATTERNS = Config.SUSPICIOUS_PATTERNS
     UPLOAD_FOLDER = app.config['UPLOAD_FOLDER']
+    
+    def _remove_upload(saved_filename):
+        file_path = os.path.join(UPLOAD_FOLDER, saved_filename)
+        try:
+            os.remove(file_path)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            app.logger.exception('Failed to remove upload %s', file_path)
     
     def allowed_file(filename):
         return '.' in filename and \
@@ -108,7 +125,12 @@ def create_app():
                 ext = os.path.splitext(file.filename)[1]
                 saved_filename = f"{uuid.uuid4().hex}{ext}"
                 filepath = os.path.join(UPLOAD_FOLDER, saved_filename)
-                file.save(filepath)
+                try:
+                    file.save(filepath)
+                except OSError:
+                    app.logger.exception('Failed to save uploaded file %s', file.filename)
+                    flash('Could not save the uploaded file. Please try again.')
+                    return redirect(request.url)
             
             scan = ScanHistory(
                 original_filename=file.filename,
@@ -120,7 +142,15 @@ def create_app():
                 reason=reason
             )
             db.session.add(scan)
-            db.session.commit()
+            try:
+                db.session.commit()
+            except SQLAlchemyError:
+                db.session.rollback()
+                app.logger.exception('Failed to record scan for %s', file.filename)
+                if saved_filename:
+                    _remove_upload(saved_filename)
+                flash('Could not record the scan result. Please try again.')
+                return redirect(request.url)
             
             flash(f'Scan result: {status} - {reason}')
             return redirect(url_for('result', scan_id=scan.id))
@@ -135,8 +165,8 @@ def create_app():
     @app.route('/login', methods=['GET', 'POST'])
     def login():
         if request.method == 'POST':
-            username = request.form['username']
-            password = request.form['password']
+            username = request.form.get('username', '')
+            password = request.form.get('password', '')
             admin = Admin.query.filter_by(username=username).first()
             if admin and check_password_hash(admin.password_hash, password):
                 session['admin'] = True
@@ -191,11 +221,15 @@ def create_app():
     def delete_scan(scan_id):
         scan = ScanHistory.query.get_or_404(scan_id)
         if scan.saved_filename != 'N/A':
-            file_path = os.path.join(UPLOAD_FOLDER, scan.saved_filename)
-            if os.path.exists(file_path):
-                os.remove(file_path)
+            _remove_upload(scan.saved_filename)
         db.session.delete(scan)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except SQLAlchemyError:
+            db.session.rollback()
+            app.logger.exception('Failed to delete scan %s', scan_id)
+            flash('Could not delete the record. Please try again.')
+            return redirect(url_for('history'))
         flash('Record deleted successfully!')
         return redirect(url_for('history'))
     
@@ -205,11 +239,15 @@ def create_app():
         scans = ScanHistory.query.all()
         for scan in scans:
             if scan.saved_filename != 'N/A':
-                file_path = os.path.join(UPLOAD_FOLDER, scan.saved_filename)
-                if os.path.exists(file_path):
-                    os.remove(file_path)
+                _remove_upload(scan.saved_filename)
         ScanHistory.query.delete()
-        db.session.commit()
+        try:
+            db.session.commit()
+        except SQLAlchemyError:
+            db.session.rollback()
+            app.logger.exception('Failed to clear scan history')
+            flash('Could not clear history. Please try again.')
+            return redirect(url_for('history'))
         flash('All records cleared!')
         return redirect(url_for('history'))
     
