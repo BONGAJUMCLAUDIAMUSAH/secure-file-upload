@@ -38,7 +38,7 @@
                         <td><span class="badge bg-info">{{ scan.extension }}</span></td>
                         <td id="size-{{ scan.id }}">{{ scan.file_size }}</td>
                         <td><small class="text-muted">{{ scan.file_hash[:16] }}...</small></td>
-                        <td><span class="badge bg-{{ 'success' if scan.status == 'SAFE' else 'warning' if scan.status == 'WARNING' else 'danger' }} fs-6">{{ scan.status }}</span></td>
+                        <td><span class="badge bg-{{ scan.status|status_variant }} fs-6">{{ scan.status }}</span></td>
                         <td>{{ scan.reason[:40] }}{% if scan.reason|length > 40 %}...{% endif %}</td>
                         <td>{{ scan.scan_date.strftime('%Y-%m-%d %H:%M') }}</td>
                         <td>
